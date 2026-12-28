@@ -83,23 +83,35 @@ export async function getCategoryList(): Promise<Category[]> {
 		return import.meta.env.PROD ? data.draft !== true : true;
 	});
 	const count: { [key: string]: number } = {};
-	allBlogPosts.forEach((post: { data: { category: string | null } }) => {
-		if (!post.data.category) {
-			const ucKey = i18n(I18nKey.uncategorized);
-			count[ucKey] = count[ucKey] ? count[ucKey] + 1 : 1;
-			return;
-		}
+	const latestDate: { [key: string]: Date } = {};
 
-		const categoryName =
-			typeof post.data.category === "string"
-				? post.data.category.trim()
-				: String(post.data.category).trim();
+	allBlogPosts.forEach(
+		(post: { data: { category: string | null; published: Date } }) => {
+			const postDate = new Date(post.data.published);
 
-		count[categoryName] = count[categoryName] ? count[categoryName] + 1 : 1;
-	});
+			if (!post.data.category) {
+				const ucKey = i18n(I18nKey.uncategorized);
+				count[ucKey] = count[ucKey] ? count[ucKey] + 1 : 1;
+				if (!latestDate[ucKey] || postDate > latestDate[ucKey]) {
+					latestDate[ucKey] = postDate;
+				}
+				return;
+			}
+
+			const categoryName =
+				typeof post.data.category === "string"
+					? post.data.category.trim()
+					: String(post.data.category).trim();
+
+			count[categoryName] = count[categoryName] ? count[categoryName] + 1 : 1;
+			if (!latestDate[categoryName] || postDate > latestDate[categoryName]) {
+				latestDate[categoryName] = postDate;
+			}
+		},
+	);
 
 	const lst = Object.keys(count).sort((a, b) => {
-		return a.toLowerCase().localeCompare(b.toLowerCase());
+		return latestDate[b].getTime() - latestDate[a].getTime();
 	});
 
 	const ret: Category[] = [];
